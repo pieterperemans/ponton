@@ -94,8 +94,13 @@ export default function Overview({
       const last = chart[chart.length - 1];
       if (last?.month === month) delete (last as Record<string, unknown>).income;
     }
+    // Month-by-month totals, newest first, so months can be compared at a glance.
+    const monthRows = months
+      .filter(m => m.income > 0 || m.spend > 0)
+      .map(m => ({ month: m.month, income: m.income, spend: m.spend, net: m.net, partial: m.month === months[months.length - 1].month && cov > 0 && cov < 1 }))
+      .reverse();
     return {
-      cur, avgSpend, chart, top, cats, rest: expectedRest(txs, month),
+      cur, avgSpend, chart, top, cats, monthRows, rest: expectedRest(txs, month),
       insights: buildInsights(txs, month, budgets),
       recurring: detectRecurring(txs, month),
       cov,
@@ -103,7 +108,7 @@ export default function Overview({
     };
   }, [txs, budgets, month]);
 
-  const { cur, avgSpend, chart, top, cats, insights, recurring, cov, through, rest } = data;
+  const { cur, avgSpend, chart, top, cats, monthRows, insights, recurring, cov, through, rest } = data;
   const partial = cov > 0 && cov < 1;
   const spendDelta = avgSpend !== null && !partial ? cur.spend - avgSpend : null;
   const recurringTotal = recurring.reduce((a, r) => a + r.monthly, 0);
@@ -193,6 +198,32 @@ export default function Overview({
             <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-slate-300" />Everything else</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-3 bg-green-600" />Income</span>
           </div>
+          {monthRows.length > 0 && (
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full text-sm tabular-nums">
+                <thead>
+                  <tr className="text-left text-xs text-slate-500">
+                    <th className="py-1.5 font-medium">Month</th>
+                    <th className="py-1.5 text-right font-medium">In</th>
+                    <th className="py-1.5 text-right font-medium">Out</th>
+                    <th className="py-1.5 text-right font-medium">Left over</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {monthRows.map(r => (
+                    <tr key={r.month} onClick={() => setMonth(r.month)}
+                      className={`cursor-pointer border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 ${r.month === month ? 'font-semibold' : ''}`}>
+                      <td className="py-1.5">{monthLabel(r.month)}{r.partial && through ? <span className="ml-1 text-xs font-normal text-slate-400">until {Number(through.slice(8, 10))}/{Number(through.slice(5, 7))}</span> : null}</td>
+                      <td className="py-1.5 text-right text-emerald-600 dark:text-emerald-400">{money0(r.income)}</td>
+                      <td className="py-1.5 text-right">{money0(r.spend)}</td>
+                      <td className={`py-1.5 text-right ${r.partial ? 'text-slate-400' : r.net < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>{r.partial ? '…' : money0(r.net)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-2 text-xs text-slate-400">Out is spending only: savings, investing and transfers between your own accounts are left out.</p>
+            </div>
+          )}
         </Card>
       </div>
 

@@ -14,6 +14,10 @@ export const RULES: Rule[] = [
   { re: w('CREDITRENTE|INTRESTEN|INTERESTEN|INTERETS|INTEREST|GETROUWHEIDSPREMIE|PRIME DE FIDELITE|DIVIDEND|DIVIDENDE'), cat: 'other_income', sign: 'in' },
   { re: w('MUTUALITEIT|MUTUALITE|CM|HELAN|PARTENA|SOLIDARIS|LIBERALE MUTUALITEIT'), cat: 'other_income', sign: 'in' },
 
+  { re: w('PLUXEE|EDENRED|MONIZZE|SODEXO PASS|SODEXO CARD'), cat: 'meal_vouchers', sign: 'out' },
+  // Buying foreign currency, and selling the leftovers back, is travel money.
+  { re: w('MUNTEN WISSELEN|CHANGE DE DEVISES|CURRENCY EXCHANGE|WISSELKOERS'), cat: 'travel' },
+
   { re: w('GELDOPNEMING|GELDOPNAME|RETRAIT|CASH WITHDRAWAL|BANCOMAT|GELDAUTOMAAT'), cat: 'cash' },
 
   { re: w('CO&GO|PATISSERIE|COLRUYT|DELHAIZE|ALDI|LIDL|CARREFOUR|OKAY|SPAR|ALBERT HEIJN|AH TO GO|JUMBO|BIOPLANET|INTERMARCHE|MATCH|PROXY DELHAIZE|CORIOLIS|RENMANS|CRU|DE BEURSSCHOUWBURG MARKT|SLAGERIJ|BOUCHERIE|BAKKERIJ|BOULANGERIE|ECOPLANET|FRESHMARKT'), cat: 'groceries' },
@@ -47,12 +51,29 @@ export const RULES: Rule[] = [
   { re: w('SPAARREKENING|SPAARREK|SAVINGS|EPARGNE|BOLERO|KEYTRADE|BINCK|SAXO|DEGIRO|TRADE REPUBLIC|REVOLUT|MEESMAN|PENSIOENSPAREN|LANGETERMIJNSPAREN|BEHEERSFONDS|BELEGGING|BELEGGEN|AUTOMATISCH BELEGGEN|MEDIRECT|ETF|PENSIOENSPAARREKENING|PENSION SAVINGS'), cat: 'savings' },
 ];
 
-export function matchRule(text: string, amount: number): string | undefined {
+/**
+ * `person`: the name of a private person this money goes to or comes from. Shop rules never
+ * match on it, so a transfer to "An Torfs" isn't read as the Torfs shoe shop. Income rules
+ * still see the whole text (an employer's payroll account often reads like a name).
+ */
+export function matchRule(text: string, amount: number, person?: string): string | undefined {
   const t = text.toUpperCase();
+  const withoutPerson = person ? t.split(person.toUpperCase()).join(' ') : t;
   for (const r of RULES) {
     if (r.sign === 'in' && amount <= 0) continue;
     if (r.sign === 'out' && amount >= 0) continue;
-    if (r.re.test(t)) return r.cat;
+    if (r.re.test(r.sign === 'in' ? t : withoutPerson)) return r.cat;
   }
   return undefined;
 }
+
+const BUSINESS = /\b(?:NV|SA|BV|BVBA|SRL|SPRL|VZW|ASBL|CV|SC|SCRL|CVBA|GMBH|AG|LTD|INC|LLC|SAS|SARL|BELGIUM|BELGIE|BELGIQUE|GROUP|SHOP|STORE|BANK|BANQUE|FONDS|FUND|SERVICES?|SCHOOL|CLUB|CHIRO|SCOUTS|KSA|KLJ|JEUGD\w*|ATLETIEK\w*|SPORT\w*|ACADEMIE|APOTHEEK|PHARMACIE|COMPANY|HULPREKENING|REKENING|PAYMENTS?|EUROPE|INTERNATIONAL|VIA)\b|[0-9@.*/]/i;
+
+/** "VERWERFT SANNE", "Guy BONTE, Barbara Defreyne": 2–4 plain words, no company markers. */
+export function looksLikePerson(name: string): boolean {
+  const words = name.replace(/[,&]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  return words.length >= 2 && words.length <= 6 && !BUSINESS.test(name) && words.every(w => /^[\p{L}'-]+$/u.test(w));
+}
+
+/** Bank transfers and Bancontact person-to-person payments, where the counterparty may be a person. */
+export const isTransfer = (description: string) => /^(?:INSTANT)?OVERSCHRIJVING|^(?:VIREMENT|TRANSFER)\b|\bWERO\b|\bP2P MOBILE\b/i.test(description);

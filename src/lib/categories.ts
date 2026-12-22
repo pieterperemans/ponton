@@ -24,6 +24,7 @@ export const CATEGORIES: CategoryDef[] = [
   { id: 'kids',          label: 'Kids & education',     kind: 'expense',  color: '#a855f7', emoji: '🎒' },
   { id: 'cash',          label: 'Cash withdrawals',     kind: 'expense',  color: '#84cc16', emoji: '💶' },
   { id: 'taxes_fees',    label: 'Taxes & bank fees',    kind: 'expense',  color: '#78716c', emoji: '🏛️' },
+  { id: 'meal_vouchers', label: 'Meal vouchers',        kind: 'expense',  color: '#d97706', emoji: '🎫' },
   { id: 'gifts',         label: 'Gifts & donations',    kind: 'expense',  color: '#e11d48', emoji: '🎁' },
   { id: 'other',         label: 'Other',                kind: 'expense',  color: '#a1a1aa', emoji: '•' },
   { id: 'salary',        label: 'Salary',               kind: 'income',   color: '#22c55e', emoji: '💼' },

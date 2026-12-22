@@ -1,6 +1,6 @@
 import { db } from './db';
 import { decode, merchantKey, parseKbcCsv, rowId, type ParsedRow } from './kbc';
-import { matchRule } from './rules';
+import { isTransfer, looksLikePerson, matchRule } from './rules';
 import { UNCATEGORISED } from './categories';
 import { planMerge } from './merge';
 import type { MerchantSample } from './ai';
@@ -29,7 +29,8 @@ export function categorise(
   if (mem) {
     return { merchantKey: key, category: mem.category, source: 'memory', confidence: mem.source === 'manual' ? 1 : 0.85, needsReview: false };
   }
-  const rule = matchRule(`${row.counterparty} ${row.description}`, row.amount);
+  const person = isTransfer(row.description) && looksLikePerson(row.counterparty) ? row.counterparty : undefined;
+  const rule = matchRule(`${row.counterparty} ${row.description}`, row.amount, person);
   if (rule) return { merchantKey: key, category: rule, source: 'rule', confidence: 0.9, needsReview: false };
   return { merchantKey: key, category: UNCATEGORISED, source: 'none', confidence: 0, needsReview: true };
 }

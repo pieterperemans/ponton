@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { extractMerchant, merchantKey, parseAmount, parseDate, parseKbcCsv, rowId } from './kbc';
-import { matchRule } from './rules';
+import { isTransfer, looksLikePerson, matchRule } from './rules';
 import { mask } from './ai';
 import { sampleKbcCsv } from './sample';
 
@@ -100,5 +100,27 @@ describe('privacy masking', () => {
   it('removes IBANs and card numbers before sending to Claude', () => {
     const m = mask('OVERSCHRIJVING NAAR BE68 5390 0754 7034 DEBETKAART 4871 04XX XXXX 1234');
     expect(m).not.toMatch(/5390|7034|1234/);
+  });
+});
+
+describe('person-to-person transfers', () => {
+  it("doesn't read a person's surname as a shop", () => {
+    expect(looksLikePerson('JANSSENS TORFS')).toBe(true);
+    expect(looksLikePerson('Guy BONTE, Barbara Defreyne')).toBe(true);
+    expect(looksLikePerson('CRAPS - DE NEEF BV')).toBe(false);
+    expect(looksLikePerson('SINT-GOEDELE BRUSSEL VZW')).toBe(false);
+    expect(looksLikePerson('BOL.COM')).toBe(false);
+    expect(isTransfer('INSTANTOVERSCHRIJVING NAAR 14-12 BE00 BEGUNSTIGDE: AN TORFS OM 09.02 UUR MET KBC MOBILE')).toBe(true);
+    expect(isTransfer('BETALING VIA BANCONTACT 22-12 22-12-2026 OM 15.01 UUR TORFS LEUVEN')).toBe(false);
+    expect(isTransfer('BETALING VIA BANCONTACT 26-10 25-10-2026 OM 16.08 UUR AN TORFS P2P MOBILE MET KBC-DEBETKAART')).toBe(true);
+    expect(matchRule('AN TORFS INSTANTOVERSCHRIJVING NAAR AN TORFS', -5, 'AN TORFS')).toBeUndefined();
+    expect(matchRule('TORFS LEUVEN BETALING VIA BANCONTACT', -5)).toBe('shopping');
+    // Income rules still see the whole text.
+    expect(matchRule('OV HULPREKENING OVERSCHRIJVING VAN OV HULPREKENING', 100, 'OV HULPREKENING')).toBe('salary');
+  });
+  it('files currency exchange under travel and meal-voucher top-ups under meal vouchers', () => {
+    expect(matchRule('MUNTEN WISSELEN VAN EUR NAAR DKK', -400)).toBe('travel');
+    expect(matchRule('MUNTEN WISSELEN VAN DKK NAAR EUR', 250)).toBe('travel');
+    expect(matchRule('PLUXEE OVERSCHRIJVING NAAR', -20)).toBe('meal_vouchers');
   });
 });
