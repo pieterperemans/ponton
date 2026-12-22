@@ -1,4 +1,10 @@
-import { CATEGORIES, cat, isExpenseCat, isIncomeCat } from './categories';
+import { CATEGORIES, cat, isExpenseCat as isExpenseCategory, isIncomeCat, UNCATEGORISED } from './categories';
+
+/**
+ * Money in that nobody has categorised yet (a gift, a transfer from an account Ponton doesn't
+ * know) must not silently cancel out a month's spending. It counts as neither until reviewed.
+ */
+const isExpenseCat = (category: string, amount = -1) => isExpenseCategory(category) && !(category === UNCATEGORISED && amount > 0);
 import { daysInMonth, money, money0, monthKey, monthLabel, nice, shiftMonth } from './format';
 import type { Budget, Transaction } from './types';
 
@@ -52,7 +58,7 @@ export function summarise(txs: Transaction[], month: string): MonthSummary {
   let income = 0, spend = 0;
   for (const t of txs) {
     if (monthKey(t.date) !== month) continue;
-    if (isExpenseCat(t.category)) {
+    if (isExpenseCat(t.category, t.amount)) {
       byCategory[t.category] = (byCategory[t.category] ?? 0) - t.amount;
       spend -= t.amount;
     } else if (isIncomeCat(t.category)) {
@@ -96,7 +102,7 @@ export function expectedRest(txs: Transaction[], month: string): { income: numbe
   let income = 0, spend = 0;
   for (const t of txs) {
     if (!ps.has(monthKey(t.date)) || Number(t.date.slice(8, 10)) <= cut) continue;
-    if (isExpenseCat(t.category)) spend -= t.amount;
+    if (isExpenseCat(t.category, t.amount)) spend -= t.amount;
     else if (isIncomeCat(t.category)) income += t.amount;
   }
   return { income: income / prev.length, spend: Math.max(0, spend / prev.length) };
@@ -126,7 +132,7 @@ export function budgetLines(txs: Transaction[], month: string, overrides: Budget
   if (cutDay < 31) {
     const prev = new Set([1, 2, 3].map(i => shiftMonth(month, -i)));
     for (const t of txs) {
-      if (!prev.has(monthKey(t.date)) || Number(t.date.slice(8, 10)) <= cutDay || !isExpenseCat(t.category)) continue;
+      if (!prev.has(monthKey(t.date)) || Number(t.date.slice(8, 10)) <= cutDay || !isExpenseCat(t.category, t.amount)) continue;
       rest[t.category] = (rest[t.category] ?? 0) - t.amount / 3;
     }
   }

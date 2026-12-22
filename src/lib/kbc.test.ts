@@ -42,6 +42,16 @@ describe('merchant extraction', () => {
     expect(matchRule('TERUGBETALING 01-12 WONINGKREDIET REFERENTIE 123', -900)).toBe('housing');
     expect(matchRule('AUTOMATISCH BELEGGEN 03-12 NAAR BELEGGING', -100)).toBe('savings');
   });
+  it('reads savings-account exports and recognises interest', () => {
+    const csv = 'Rekeningnummer;Datum;Omschrijving;Bedrag;Rekening tegenpartij;Naam tegenpartij\n' +
+      'BE00 1111 2222 3333;29/01/2026;INSTANTOVERSCHRIJVING VAN BE00 4444 5555 6666;3000,00;BE00 4444 5555 6666;J JANSSENS\r' +
+      'BE00 1111 2222 3333;31/03/2026;CREDITRENTE VAN BE00 1111 2222 3333 GETROUWHEIDSPREMIE 27,60;27,60;;';
+    const { rows } = parseKbcCsv(csv);
+    expect(rows).toHaveLength(2);
+    expect(rows[0].counterpartyAccount).toBe('BE00444455556666');
+    expect(matchRule(`${rows[1].counterparty} ${rows[1].description}`, rows[1].amount)).toBe('other_income');
+    expect(matchRule('DIVIDEND 2025 CERA CV', 8.68)).toBe('other_income');
+  });
   it('reads the creditor of a direct debit', () => {
     expect(extractMerchant('EUROPESE DOMICILIERING SCHULDEISER : PROXIMUS REF. : 123', '')).toBe('PROXIMUS');
   });

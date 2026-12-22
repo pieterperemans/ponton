@@ -7,6 +7,7 @@ import type { MerchantSample } from './ai';
 import type { MerchantMemory, Settings, Transaction } from './types';
 
 export const REVIEW_THRESHOLD = 0.7;
+export const LARGE_INCOMING = 1000;
 
 /**
  * Categorisation order, cheapest and most trusted first:
@@ -134,7 +135,11 @@ export async function runAiCategorisation(settings: Settings, onProgress?: (d: n
       updated += await db.transactions
         .where('merchantKey').equals(v.merchantKey)
         .filter(t => t.source === 'none')
-        .modify({ category: v.category, source: 'ai', confidence: v.confidence, needsReview: v.confidence < REVIEW_THRESHOLD });
+        .modify(t => {
+          t.category = v.category; t.source = 'ai'; t.confidence = v.confidence;
+          // Large one-off money in (a gift, a sale) is the user's call, never the model's.
+          t.needsReview = v.confidence < REVIEW_THRESHOLD || t.amount >= LARGE_INCOMING;
+        });
     }
   });
   return { merchants: samples.length, updated };

@@ -45,7 +45,7 @@ const ALIASES: Record<Field, string[]> = {
   balance:     ['saldo', 'solde', 'balance'],
   description: ['omschrijving', 'description', 'libelle', 'details'],
   cpName:      ['naam tegenpartij', 'nom de la contrepartie', 'nom contrepartie', 'counterparty name', 'name counterparty'],
-  cpAccount:   ['rekeningnummer tegenpartij', 'compte contrepartie', 'compte de la contrepartie', 'counterparty account', 'account counterparty'],
+  cpAccount:   ['rekeningnummer tegenpartij', 'rekening tegenpartij', 'compte contrepartie', 'compte de la contrepartie', 'counterparty account', 'account counterparty'],
   structured:  ['gestructureerde mededeling', 'communication structuree', 'structured communication'],
   free:        ['vrije mededeling', 'communication libre', 'free communication', 'mededeling', 'communication'],
 };
@@ -171,6 +171,8 @@ export function merchantKey(name: string): string {
 }
 
 export function parseKbcCsv(text: string): ParseResult {
+  // KBC savings-account exports end lines with a bare \r (old Mac style); normalise first.
+  text = text.replace(/\r\n?/g, '\n');
   const delimiter = detectDelimiter(text);
   const parsed = Papa.parse<string[]>(text.trim(), { delimiter, skipEmptyLines: 'greedy' });
   const [header, ...data] = parsed.data;

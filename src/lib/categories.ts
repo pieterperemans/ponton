@@ -27,7 +27,7 @@ export const CATEGORIES: CategoryDef[] = [
   { id: 'gifts',         label: 'Gifts & donations',    kind: 'expense',  color: '#e11d48', emoji: '🎁' },
   { id: 'other',         label: 'Other',                kind: 'expense',  color: '#a1a1aa', emoji: '•' },
   { id: 'salary',        label: 'Salary',               kind: 'income',   color: '#22c55e', emoji: '💼' },
-  { id: 'other_income',  label: 'Benefits & refunds',   kind: 'income',   color: '#4ade80', emoji: '↩️' },
+  { id: 'other_income',  label: 'Benefits, refunds & interest', kind: 'income',   color: '#4ade80', emoji: '↩️' },
   { id: 'savings',       label: 'Savings & investing',  kind: 'transfer', color: '#3b82f6', emoji: '🏦' },
   { id: 'internal',      label: 'Own-account transfer', kind: 'transfer', color: '#cbd5e1', emoji: '⇄' },
 ];
