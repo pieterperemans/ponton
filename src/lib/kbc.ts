@@ -113,6 +113,8 @@ const clean = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 export function extractMerchant(description: string, cpName: string): string {
   if (cpName) return cpName;
   const d = description.toUpperCase();
+  const card = cardMerchant(d);
+  if (card) return card;
   const patterns: RegExp[] = [
     /(?:DEBETKAART|KREDIETKAART|CARTE DE DEBIT|CARTE DE CREDIT|DEBIT CARD|CREDIT CARD)\s+(?:NUMMER|NUMERO|NUMBER)?\s*[\dX ]{8,}\s+(.+?)\s+\d{1,2}\/\d{1,2}/,
     /(?:SCHULDEISER|CREANCIER|CREDITOR)\s*:\s*(.+?)(?:\s+(?:REF|REFERENTIE|REFERENCE|MANDAAT|MANDAT)\b|$)/,
@@ -123,6 +125,32 @@ export function extractMerchant(description: string, cpName: string): string {
     if (m?.[1]) return clean(m[1]);
   }
   return clean(description).split(' ').slice(0, 6).join(' ');
+}
+
+/**
+ * KBC's current card format (Bancontact, Maestro, Debit Mastercard, Apple/Google Pay):
+ *   "BETALING VIA BANCONTACT 22-12 22-12-2026 OM 15.01 UUR SPAR STERREBEEK BE1933 STERREBEEK MET KBC-DEBETKAART ..."
+ *   "BETALING VIA MAESTRO 10-12 09-12-2026 OM 22.08 UUR WOKXPRESS APS DK KOEBENHAVN S MET APPLE PAY ..."
+ * The merchant sits between "UUR" and the location, which starts with a country code
+ * (optionally glued to a postcode, "BE1933"). Payment-provider prefixes are dropped.
+ */
+export function cardMerchant(d: string): string | undefined {
+  const m = d.match(/^(?:BETALING|PAIEMENT|PAYMENT)\s+(?:VIA|PAR|BY)\b.*?\b(?:UUR|HEURES?|H)\s+(.+?)\s+(?:MET|AVEC|WITH)\s+(?:KBC|APPLE|GOOGLE|CBC|CARTE|DEBETKAART|KAART|BANCONTACT|PAYCONIQ|SAMSUNG|GARMIN|FITBIT)/);
+  if (!m) return undefined;
+  let tokens = m[1].split(/\s+/);
+  // Location: cut at the first country+postcode token ("BE1933", "NL5975WD"), else at the
+  // last bare country code ("... BE STERREBEEK"), never at the first word.
+  let cut = tokens.findIndex((t, i) => i >= 1 && /^[A-Z]{2}\d{4,5}[A-Z]{0,2}$/.test(t));
+  if (cut < 0) for (let i = tokens.length - 1; i >= 1; i--) if (/^[A-Z]{2}$/.test(tokens[i])) { cut = i; break; }
+  if (cut > 0) tokens = tokens.slice(0, cut);
+  let name = tokens.join(' ')
+    .replace(/\s+P2P MOBILE$/, '')
+    .replace(/^(?:\d+\s+)+/, '')                       // terminal ids: "7758 CO&GO"
+    .replace(/^(?:CCV|SUMUP|ZETTLE|SQ|SP|PAY\.NL|MOLLIE|ADYEN|STRIPE|WORLDLINE|PAYPAL)\s*\*+\s*/, '')
+    .replace(/^SP\s+/, '')
+    .replace(/\s+-\s+\d+$/, '');
+  name = clean(name);
+  return name || undefined;
 }
 
 const NOISE = new Set([
